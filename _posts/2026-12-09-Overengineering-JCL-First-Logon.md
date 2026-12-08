@@ -1,6 +1,6 @@
 ---
 title: "How Hard Can It Be? Navigating the minefield between MDM-enabled users and Jamf Connect Login"
-date: 2026-12-XX 09:00:00 +0000
+date: 2026-12-09 08:00:00 +0000
 description: "Spoiler: it’s not straightforward. Explore an overengineered setup showing what’s possible between MDM-enabled users and Jamf Connect Login using agents and daemons."
 categories: [Mac Management, Device Onboarding]
 tags: [Jamf, Jamf Setup Manager, macOS, Setup Assistant, LaunchAgents, LaunchDaemons, Self Service+, Jamf Setup Checklist]
@@ -35,23 +35,23 @@ Trust me, young Padawan, this was my thinking!<br>
 At first I thought I could take my current enrolment flow, enable the user account creation during Setup Assistant, and abracadabra, alakazam, MDM-Enabled users would be the result of my enrolment configuration.
 
 Well, if Sam Raimi's Spider-Man had been written in 2026, what happened when I did that would have been the inspiration for this scene:<br>
-![J. Jonah Jameson laughing at Peter Parker](/assets/img/postImages/2026-12-XX/01-laughing.gif)
+![J. Jonah Jameson laughing at Peter Parker](/assets/img/postImages/2026-12-09/01-laughing.gif)
 
 For the avoidance of doubt, the Mac/Apple/Jamf Connect is J. Jonah Jameson, and I'm Peter Parker in this scenario.
 
 When I did this, Setup Manager progressed as I expected:
-![Setup Manager Completed showing Jamf Connect Login as final action item](/assets/img/postImages/2026-12-XX/02-JSM-Completion.png)
+![Setup Manager Completed showing Jamf Connect Login as final action item](/assets/img/postImages/2026-12-09/02-JSM-Completion.png)
 
 Then I created the local account *within* Setup Assistant, as I'd hoped:
-![Setup Assistant account creation pane, with details filled and creation in progress](/assets/img/postImages/2026-12-XX/03-SA-Account-Creation.png)
+![Setup Assistant account creation pane, with details filled and creation in progress](/assets/img/postImages/2026-12-09/03-SA-Account-Creation.png)
 
 ***BUT***.
 
 Then I was prompted to log in *again*, which I *didn't* expect:
-![Dialog over the Account Creation pane, asking me to log in again](/assets/img/postImages/2026-12-XX/04-SA-Log-in-again-prompt.png)
+![Dialog over the Account Creation pane, asking me to log in again](/assets/img/postImages/2026-12-09/04-SA-Log-in-again-prompt.png)
 
 Selecting "Log In" took me to the Jamf Connect Login screen, and after successful log in there, I confirmed that the User Channel had not established as I was expecting.
-![macOS Terminal showing there's no Managed User](/assets/img/postImages/2026-12-XX/05-No-Managed-User.png)
+![macOS Terminal showing there's no Managed User](/assets/img/postImages/2026-12-09/05-No-Managed-User.png)
 
 No screenshots of it, but I did then remove Jamf Connect Login from this flow and test again, and this "Log in again" prompt *did not* appear, and the user was created as MDM-Enabled.
 
@@ -80,11 +80,11 @@ If you're not, you can read more [here](https://learn.jamf.com/r/en-US/jamf-conn
 
 To leverage the binary's capability of turning the Jamf Connect login screen *off*, I used the *Files and Processes* payload to run the command after the Jamf Connect Login package had installed.
 
-![Jamf Connect Login policy showing the 'run unix command' with the authchanger command to disable Jamf Connect Login](/assets/img/postImages/2026-12-XX/06-JCL-Policy.png)
+![Jamf Connect Login policy showing the 'run unix command' with the authchanger command to disable Jamf Connect Login](/assets/img/postImages/2026-12-09/06-JCL-Policy.png)
 
 Now, when Setup Manager completes, and Setup Assistant finishes, the user is taken directly to the desktop and the User channel is created successfully!
 
-![macOS Terminal showing there is now a Managed User](/assets/img/postImages/2026-12-XX/07-Managed-User-Successful.png)
+![macOS Terminal showing there is now a Managed User](/assets/img/postImages/2026-12-09/07-Managed-User-Successful.png)
 
 
 ##### Okay, but what about admin rights?
@@ -101,7 +101,7 @@ After a bit of research, I found that you can achieve this with a `launchctl` co
 To make it a bit more informative to the user, I put this in a Jamf Pro script wrapped in a simple [swiftDialog](https://swiftdialog.app/){:target="_blank"} window, to inform the user they were about to get logged out.<br>
 To avoid a potentially lengthy delay for this script to trigger on the next Jamf Pro check-in event, I configured this policy to run on the `Login` trigger.
 
-![swiftDialog pop-up that warns the user they'll be logged out](/assets/img/postImages/2026-12-XX/08-Log-out-dialog.png)
+![swiftDialog pop-up that warns the user they'll be logged out](/assets/img/postImages/2026-12-09/08-Log-out-dialog.png)
 
 When the timer lapses, or the user clicks "OK", the `launchctl` command runs, and the user is taken back to the login screen.
 
@@ -226,7 +226,7 @@ This does work, but, because the Login prompt is driven by a LaunchAgent, there'
 
 {%
   include embed/video.html
-  src='/assets/img/postImages/2026-12-XX/09-Script-closing-Jamf-Connect.mp4'
+  src='/assets/img/postImages/2026-12-09/09-Script-closing-Jamf-Connect.mp4'
   types='mov'
   title='User experience when script triggered on Login trigger'
   autoplay=true
@@ -344,7 +344,7 @@ So, does that work?
 
 {%
   include embed/video.html
-  src='/assets/img/postImages/2026-12-XX/10-launch-agent-suppressing-dialog.mp4'
+  src='/assets/img/postImages/2026-12-09/10-launch-agent-suppressing-dialog.mp4'
   types='mov'
   title='User experience when script triggered by LaunchAgent'
   autoplay=true
@@ -395,7 +395,7 @@ But this didn't work.
 
 I'd forgotten that LaunchDaemons are running with `root`, and when switching to the root user in terminal, the same command returns the Jamf Connect Launch*Daemons* which would mean my script would continue prematurely.
 
-![macOS Terminal showing the launchctl command output when running as the user, and then the same output when running as root](/assets/img/postImages/2026-12-XX/11-launchctl-command-as-user-and-root.png)
+![macOS Terminal showing the launchctl command output when running as the user, and then the same output when running as root](/assets/img/postImages/2026-12-09/11-launchctl-command-as-user-and-root.png)
 
 Instead, I'll watch for the presence of the "Jamf Connect" process using `pgrep`
 
@@ -460,7 +460,7 @@ This policy now:
 2. Disables the Jamf Connect Login screen to prevent it breaking the MDM status of the user at Setup Assistant
 3. Writes the required key that prevents Jamf Setup Checklist from launching on the first logon.
 
-![Jamf Pro policy showing the LaunchDaemon installer package, then the unix commands to disable Jamf Connect Login, and to prevent Setup Checklist launching](/assets/img/postImages/2026-12-XX/12-Final-Actions-policy.png)
+![Jamf Pro policy showing the LaunchDaemon installer package, then the unix commands to disable Jamf Connect Login, and to prevent Setup Checklist launching](/assets/img/postImages/2026-12-09/12-Final-Actions-policy.png)
 
 
 #### Neat, but...Jamf Setup Checklist *never* launches..
