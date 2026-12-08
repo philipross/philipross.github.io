@@ -6,12 +6,12 @@ categories: [Mac Management, Device Onboarding]
 tags: [Jamf, Jamf Setup Manager, macOS, Setup Assistant, LaunchAgents, LaunchDaemons, Self Service+, Jamf Setup Checklist]
 ---
 
-I previously wrote a post on how to [retroactively activate the User channel](https://philipross.github.io/posts/Retroactively-activating-user-channel/){:target="_blank"} on macOS devices which touched on existing devices. In that post, I mentioned the:
+I previously wrote a post on how to [retroactively activate the User channel](https://philipross.github.io/posts/Retroactively-activating-user-channel/){:target="_blank"} on macOS devices which touched on existing devices. In that post, I mentioned:
 >Firstly, we need to make sure that any new enrolments are MDM-Enabled.
 
 That wasn't the purpose of that post, but it sent me firmly and deeply down the rabbit hole, and I wanted to write about what I'd learned and discovered.
 
-Fair warning: this is an *incredibly* overengineered approach to this problem. Like a lot of things with Mac management, there's a number of ways you could approach a problem like this, and there are other, likely simpler ways this could be achieved.<br>
+Fair warning: this is an *incredibly* overengineered approach to this problem. Like a lot of things with Mac management, there's a number of ways you could approach a problem like this, and there are likely simpler ways this could be achieved.<br>
 But I had fun learning more about LaunchAgents and LaunchDaemons exploring this problem, and if the only thing that's come out of it is a learning opportunity then - in my opinion - it's not entirely wasted effort.
 
 ### A bit of background
@@ -32,12 +32,12 @@ Currently that user is created by Jamf Connect Login, outside of Setup Assistant
 ### I don't believe you, it surely can't be *that* hard!
 
 Trust me, young Padawan, this was my thinking!<br>
-At first I thought I could take my current enrolment flow, enable the user account creation during Setup Assistant, and abracadabra, alakazam, MDM-Enabled users would be the result of my enrolment configration.
+At first I thought I could take my current enrolment flow, enable the user account creation during Setup Assistant, and abracadabra, alakazam, MDM-Enabled users would be the result of my enrolment configuration.
 
-Well, if Sam Raimi's Spider-Man had been written in 2026, what happened when I did that would have been the inspiration for this scene:
+Well, if Sam Raimi's Spider-Man had been written in 2026, what happened when I did that would have been the inspiration for this scene:<br>
 ![J. Jonah Jameson laughing at Peter Parker](/assets/img/postImages/2026-12-XX/01-laughing.gif)
 
-For the avoiance of doubt, the Mac/Apple/Jamf Connect is J. Jonah Jameson, and I'm Peter Parker in this scenario.
+For the avoidance of doubt, the Mac/Apple/Jamf Connect is J. Jonah Jameson, and I'm Peter Parker in this scenario.
 
 When I did this, Setup Manager progressed as I expected:
 ![Setup Manager Completed showing Jamf Connect Login as final action item](/assets/img/postImages/2026-12-XX/02-JSM-Completion.png)
@@ -60,17 +60,17 @@ Damn.
 
 <br>
 *But* on the bright side I have the smoking gun.<br>
-I had genuinely thought that this would work, but it must be how the Jamf Connect Login authorization plug-in works that creates this situation.
+I had genuinely thought that this would work, though I’m treating the extra prompt as observed behaviour here rather than digging into the authorisation plug-in internals.
 
 ##### So, what can I do about it?
 
-This is where out possible paths start to diverge as there's many ways you could go here.
+This is where our possible paths start to diverge as there are many ways you could go here.
 1. Since the user account is created during Setup Assistant, do away with Jamf Connect Login entirely
-    - As I touched on earlier, that currently isn't workable to for me, but it may be in the future.
+    - As I touched on earlier, that currently isn't workable for me, but it may be in the future.
 2. Install Jamf Connect Login later on, after the user has hit the desktop
     - Good option - I wanted everything to be installed on the device by the time the user hit the desktop, and unless using a `login` trigger, could require another rich UI to install Jamf Connect Login and inform the user of what's happening.
-3. Install Jamf Connect Login as currently done so, but push the supporting configuration profiles later on
-    - The MDM Channel for installing configration profiles is *much* faster than the binary channel for installing applications and packages, so I tested this. Unfortuantely, Jamf Connect Login still forced the user to log in again, just via *local login* and not via the IdP (because no configuration was present to point to the IdP).
+3. Install Jamf Connect Login as currently done, but push the supporting configuration profiles later on
+    - The MDM Channel for installing configuration profiles is *much* faster than the binary channel for installing applications and packages, so I tested this. Unfortunately, Jamf Connect Login still forced the user to log in again, just via *local login* and not via the IdP (because no configuration was present to point to the IdP).
 4. *The `authchanger` binary*
     - This was the route I decided to pursue.
 
@@ -95,7 +95,8 @@ I mentioned earlier that the point of me using Jamf Connect Login is to make use
 If I simply disable the Jamf Connect Login window, I haven't met that requirement, so I'm not done yet...
 
 Now I need to force the user to sign out, so they can sign back in again.<br>
-After a bit of research, I found that you can achieve this with a `launchctl` command: `launchctl bootout gui/$(id -u <username>)`
+After a bit of research, I found that you can achieve this with a `launchctl` command:<br>
+`launchctl bootout gui/$(id -u <username>)`
 
 To make it a bit more informative to the user, I put this in a Jamf Pro script wrapped in a simple [swiftDialog](https://swiftdialog.app/){:target="_blank"} window, to inform the user they were about to get logged out.<br>
 To avoid a potentially lengthy delay for this script to trigger on the next Jamf Pro check-in event, I configured this policy to run on the `Login` trigger.
@@ -151,7 +152,7 @@ uid=$(id -u "$currentUser")
 dialogOptions=(
     --title none
     --message "You must log in again to complete device set up. You will be logged out when the timer ends, or when you click 'OK' "
-	--icon SF=arrow.counterclockwise.square
+    --icon SF=arrow.counterclockwise.square
     --button1text OK
     --messagealignment left
     --messageposition centre
@@ -182,7 +183,7 @@ Success.png!
 
 But wait...there's more!
 
-Because the user isn't signin in through Jamf Connect Login, I then found that the macOS Account Management through Self Service+, formerly called Jamf Connect, was prompting the user to log in when they hit the desktop.
+Because the user isn't signing in through Jamf Connect Login, I then found that the macOS Account Management through Self Service+, formerly called Jamf Connect, was prompting the user to log in when they hit the desktop.
 
 Once they were logged out and had signed back in through the Jamf Connect Login IdP, this prompt went away.
 
@@ -202,7 +203,8 @@ This means I will have to wait for the LaunchAgent to...well...*launch* before I
 
 Given I'm already using the script above with the `Login` trigger, I can add in some extra lines to unload the LaunchAgent, and quit the app to take the prompt away.
 
-I added the following lines into my script above:
+I added the following lines into my script above (even though account management lives in Self Service+, the underlying process inside `/Applications/Self Service+.app/Contents/MacOS/` is still named `Jamf Connect`):
+
 ```shell
 ...
 # get the current user's UID
@@ -226,13 +228,13 @@ This does work, but, because the Login prompt is driven by a LaunchAgent, there'
   include embed/video.html
   src='/assets/img/postImages/2026-12-XX/09-Script-closing-Jamf-Connect.mp4'
   types='mov'
-  title='User Experience when script triggered on Login trigger'
+  title='User experience when script triggered on Login trigger'
   autoplay=true
   loop=true
   muted=true
 %}
 
-A boy is that pretty rubbish!
+Oh boy is that pretty rubbish!
 
 
 #### So what are we going to do about it?
@@ -249,7 +251,7 @@ Gentlemen, your help here is very much appreciated!
 
 <br>
 
-In it's simplest form, a LaunchAgent is used by `launchd` to automatically run a background task - which in this case is a script - in the context of the *logged in user*.
+In its simplest form, a LaunchAgent is used by `launchd` to automatically run a background task - which in this case is a script - in the context of the *logged in user*.
 
 I already have much of the script content, because I've delivered this already -  successfully -  via Jamf Pro, and now I want to move it to be run *on device* triggered by `launchd`.
 
@@ -269,7 +271,7 @@ I pulled together this plist to configure the LaunchAgent to call the script:
     <true/>
     <key>ProgramArguments</key>
     <array>
-        <string>/Library/Application Support/Org/first-logon-agent.sh</string>
+        <string>/Library/Application Support/Org/ORG-first-logon.sh</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -344,7 +346,7 @@ So, does that work?
   include embed/video.html
   src='/assets/img/postImages/2026-12-XX/10-launch-agent-suppressing-dialog.mp4'
   types='mov'
-  title='User Experience when script triggered on Login trigger'
+  title='User experience when script triggered by LaunchAgent'
   autoplay=true
   loop=true
   muted=true
@@ -353,10 +355,10 @@ So, does that work?
 Success.png confirmed!
 
 
-###### Self Destruction
+##### Self Destruction
 
 I mentioned I want this to be self destructive.
-Not only because I only want this to run once, on the first login of the assigned user, but because without it the user would get a notification for the `Login Item` that the LaunchAgent adds, and if this process wasn't stupidly convaluted enough, I didn't want to go about adding a Managed Login Item for this!
+Not only because I only want this to run once, on the first login of the assigned user, but because without it the user would get a notification for the `Login Item` that the LaunchAgent adds, and if this process wasn't stupidly convoluted enough, I didn't want to go about adding a Managed Login Item for this!
 
 Because it's a Launch*Agent*, it's running with the logged in user permissions.<br>
 Because I only want *some* of my users to be Admins, the ADE configuration is creating users as Standard Users, and then Jamf Connect Login is elevating to admin where permitted.
@@ -386,8 +388,6 @@ launchctl bootstrap system /Library/LaunchDaemons/com.org.first-logon-daemon.pli
 {: file='postinstall'}
 
 As a result of this the LaunchDaemon will start to execute the script immediately, so I need to also consider delaying execution of the important parts until the right moment - aka, when the Self Service+ process is running.<br>
-Sidebar - whilst the account management capabilities are now within Self Service+, the actual *processes* are still referenced as Jamf Connect because the Jamf Connect application lives on inside Self Service+: <br>
-`'/Applications/Self Service+.app/Contents/MacOS/Jamf Connect.app'`
 
 Initially I tried to use `launchctl list | grep com.jamf.connect`, because when I'm in my user session, this returns when the Self Service+ Menu Bar icon is active.
 
@@ -410,12 +410,12 @@ ORG_DAEMON_PATH="/Library/LaunchDaemons/com.org.first-logon.daemon.plist"
 ORG_DAEMON_LABEL=$(/usr/libexec/PlistBuddy -c "print 'Label'" $ORG_DAEMON_PATH)
 SCRIPT_PATH="$(/usr/libexec/PlistBuddy -c "print ':ProgramArguments:0'" $ORG_DAEMON_PATH)"
 
-# Wait for Jamf Connect progress to launch
+# Wait for Jamf Connect process to launch
 JAMFCONNECTPROCESS="Jamf Connect"
 
 while ! pgrep $JAMFCONNECTPROCESS
 do
-    echo "Jamf Connect LaunchAgent not loaded yet. Waiting..."
+    echo "Jamf Connect process not running yet. Waiting..."
     sleep 1
 done
 
@@ -440,19 +440,18 @@ launchctl bootout system/$ORG_DAEMON_LABEL
 ```
 {: file='first-logon-daemon.sh'}
 
-Fundamentally, this does the same thing, but the script deletes it's own plist, it removes the script file, and also unloads the LaunchDaemon with `launchctl bootout`.<br>
+Fundamentally, this does the same thing, but the script deletes its own plist, it removes the script file, and also unloads the LaunchDaemon with `launchctl bootout`.<br>
 
-This ensure there's nothing from this process left on the client that could re-trigger, nor could it be manipulated for nefarious purposes.
+This ensures there's nothing from this process left on the client that could re-trigger, nor could it be manipulated for nefarious purposes.
 
 #### Jamf Setup Checklist
 
-At the top of this post I mentioned that Jamf Setup Checklist is also a requirement I wanted to use, and this *also* triggers with a LaunchAgent.
+At the top of this post I mentioned that Jamf Setup Checklist is also a requirement I wanted to use, and so far the discussion and screenshots/recordings don't show it in use. This is deliberate for the purposes of this post, and reintroducing it adds additional, albeit similar challenges.
 
-Dealing with this is slightly different to how I dealt with the Self Service+ sign-in prompt, as the Jamf Setup Checklist LaunchAgent checks for the presence of a `true` value for the `copmleted` key, in the preference domain of the Welcome.app - `com.jamf.setup.welcome`
+Jamf Setup Checklist *also* triggers with a LaunchAgent, but I'm dealing with this is slightly different to how I dealt with the Self Service+ sign-in prompt as it works slightly differently.<br>
+When the LaunchAgent launches the Welcome.app, the application checks for the presence of a `true` value for the `completed` key, in the preference domain of the Welcome.app - `com.jamf.setup.welcome`
 
-If it's `true`, the app doesn't launch.
-
-So I can use that feature to delay the launching by setting this value to `true`, before the user logs in.
+If it's `true`, the app doesn't launch. That gives me an easy way to hold Setup Checklist back before the first login and let it run after the user logs back in via Jamf Connect Login.
 
 I've also taken the opportunity to do some tidying up, removing the `authchanger` command from the Jamf Connect Login policy, and adding it to the policy that's installing my custom LaunchDaemon pkg.
 
@@ -472,8 +471,7 @@ Bear with me, we're almost there!
 
 Because the key has been written in the `/Library/Preferences/` directory, it's going to need Admin permissions to modify, or delete it.
 
-Handily, I already running a policy on login that re-enables Jamf Connect Login, so 
-I can modify the script that calls to also re-enable Jamf Setup Checklist.
+Handily, I'm already running a policy on login that re-enables Jamf Connect Login, so I can modify the script that calls to also re-enable Jamf Setup Checklist.
 
 I modified the script again adding the below:
 
@@ -525,11 +523,13 @@ A.<br>
 Chance.<br>
 
 I'm 100% serious.<br>
-After all this work, I decided that this is just not sustaintable long term, and even though it's as good a User Experience as it could be (in my opinion) it's still pretty poor.
+After all this work, I decided that this is just not sustainable long term, and even though it's as good a user experience as it could be (in my opinion) it's still pretty poor.
+
+If I were going to use it, I'd want to refine the order of operations. Combining on-device scripts triggered by a LaunchDaemon with separate scripts on a Jamf Pro `Login` trigger means we're flirting dangerously close to race-condition territory. Since this isn't actually going to be used, there's little extra to gain by polishing it further.
 
 I did reach out to a couple of people at Jamf to see if there was anything I'd missed, and thankfully they didn't find anything else.
 
-The only option that I'm left with now is to consider migrating to Platform Single Sign-On, which I'm in discussions about at $Org.<br>
+The only option that I'm left with now is to consider migrating to Platform Single Sign-On, which I'm currently exploring.<br>
 It's not possible today, but hopefully one day *soon*™️!
 
 <br>
@@ -537,7 +537,7 @@ It's not possible today, but hopefully one day *soon*™️!
 #### So, was this a massive waste of time?
 
 I don't think so, not wholly anyway.<br>
-I'm a kinesthetic learner, and this has afforded me the opportunity to learn much more about LaunchAgents, LaunchDaemons, and flexed the logical thinking and development muscle in my brain a little bit.
+I'm a kinesthetic learner, and this has afforded me the opportunity to learn much more about LaunchAgents, LaunchDaemons, and flexed the logical thinking and development muscles in my brain a little bit.
 
 I enjoyed the process, and as a bonus it's put some arrows in my quiver of knowledge.
 
