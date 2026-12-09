@@ -1,7 +1,7 @@
 ---
-title: "How Hard Can It Be? Navigating the minefield between MDM-enabled users and Jamf Connect Login"
+title: "How Hard Can It Be? Navigating the minefield between MDM-Enabled users and Jamf Connect Login"
 date: 2026-12-09 08:00:00 +0000
-description: "Spoiler: it’s not straightforward. Explore an overengineered setup showing what’s possible between MDM-enabled users and Jamf Connect Login using agents and daemons."
+description: "Spoiler: it’s not straightforward. Explore an overengineered setup showing what’s possible between MDM-Enabled users and Jamf Connect Login using agents and daemons."
 categories: [Mac Management, Device Onboarding]
 tags: [Jamf, Jamf Setup Manager, macOS, Setup Assistant, LaunchAgents, LaunchDaemons, Self Service+, Jamf Setup Checklist]
 ---
