@@ -383,7 +383,7 @@ I did that with this:
 ```shell
 #!/bin/sh
 
-launchctl bootstrap system /Library/LaunchDaemons/com.org.first-logon-daemon.plist
+launchctl bootstrap system /Library/LaunchDaemons/com.org.first-logon.daemon.plist
 ```
 {: file='postinstall'}
 
